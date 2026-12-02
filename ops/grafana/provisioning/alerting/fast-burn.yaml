@@ -6,6 +6,13 @@
 #
 # Both windows must burn: the 1 h one says it's serious, the 5 min one says it
 # is still happening (so the alert clears soon after the fix).
+#
+# With no triage request in a window, errors/total is 0/0 = NaN: a real sample,
+# not "no data", and Grafana fires on a NaN condition. Prod's only triage
+# traffic is the probe, a few times a day, so this paged every time the last
+# probe was over an hour old (13 Nov to 3 Dec 2026). `> 0` drops a zero total,
+# and `or vector(0)` turns that empty result into 0x. A dead scrape target now
+# also reads 0x: that is the readyz probe alert's job, not this one's.
 apiVersion: 1
 groups:
   - orgId: 1
@@ -28,7 +35,8 @@ groups:
                 (
                   sum(rate(dispatch_requests_total{route="/v1/triage",status=~"5.."}[1h]))
                   /
-                  sum(rate(dispatch_requests_total{route="/v1/triage",status!~"4.."}[1h]))
+                  (sum(rate(dispatch_requests_total{route="/v1/triage",status!~"4.."}[1h])) > 0)
+                  or vector(0)
                 ) / 0.01
           - refId: B
             datasourceUid: prometheus
@@ -41,7 +49,8 @@ groups:
                 (
                   sum(rate(dispatch_requests_total{route="/v1/triage",status=~"5.."}[5m]))
                   /
-                  sum(rate(dispatch_requests_total{route="/v1/triage",status!~"4.."}[5m]))
+                  (sum(rate(dispatch_requests_total{route="/v1/triage",status!~"4.."}[5m])) > 0)
+                  or vector(0)
                 ) / 0.01
           - refId: C
             datasourceUid: __expr__
@@ -49,7 +58,7 @@ groups:
               refId: C
               type: math
               expression: "$A > 14.4 && $B > 14.4"
-        # No traffic at all is not an outage (0/0 has no answer).
+        # Can't happen any more (`or vector(0)`); OK stays the safe default.
         noDataState: OK
         execErrState: Error
         # Two evaluations a minute apart before it fires, so "pending" is seen first.
