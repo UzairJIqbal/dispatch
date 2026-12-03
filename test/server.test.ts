@@ -269,6 +269,14 @@ describe("client keys", () => {
     expect(() => parseClientKeys(`acme:${hashKey("a")},acme:${hashKey("b")}`)).toThrow(/twice/);
     expect(() => parseClientKeys("")).toThrow(/no clients/);
   });
+  // The client name is the rate-limit identifier in Redis. Upstash advisory
+  // (2026-12): identifiers with `/` or `%` could reach other keys. A name can't
+  // hold them, so none can reach Redis.
+  it("refuses a client name that is not safe as a Redis identifier", () => {
+    for (const name of ["a/b", "a%2fb", "a:b", "../x", "a b", "A", ""]) {
+      expect(() => parseClientKeys(`${name}:${hashKey("k")}`), name).toThrow();
+    }
+  });
 });
 
 describe("service config", () => {
