@@ -7,8 +7,8 @@ import { z } from "zod";
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
 
 const EnvSchema = z.object({
-  /** Share of requests traced, 0 to 1. 1 normally; 0.1 for load tests. */
-  TRACE_SAMPLE_RATE: optional(z.coerce.number().min(0).max(1)),
+  /** Share of requests traced, 0 to 1. Unset: 0.2 under NODE_ENV=production, 1 elsewhere. */
+  LANGFUSE_SAMPLE_RATE: optional(z.coerce.number().min(0).max(1)),
   /** Local debugging only: puts the (redacted) ticket and answer in spans. */
   TRACE_CAPTURE_CONTENT: optional(z.enum(["true", "false"])),
   // Not checked for shape: a wrong key must cost a warning, never the service.
@@ -25,15 +25,23 @@ export type TracingConfig = {
 };
 
 const HINTS: Record<string, string> = {
-  TRACE_SAMPLE_RATE: "A number from 0 to 1: 1 traces every request, 0.1 one in ten.",
+  LANGFUSE_SAMPLE_RATE: "A number from 0 to 1: 1 traces every request, 0.1 one in ten.",
   TRACE_CAPTURE_CONTENT: "true or false.",
   LANGFUSE_PUBLIC_KEY: "Langfuse → your project → Settings → API Keys.",
   LANGFUSE_SECRET_KEY: "Langfuse → your project → Settings → API Keys.",
   LANGFUSE_BASE_URL: "https://cloud.langfuse.com (EU) or https://us.cloud.langfuse.com (US), whichever your project is on.",
 };
 
-/** Reads the settings. `warn` hears about a setting that was ignored. */
-export function parseTracingConfig(env: NodeJS.ProcessEnv, warn: (message: string) => void): TracingConfig {
+// Langfuse Cloud's free tier is 50,000 events a month and a request makes about
+// four, so a deployed service keeps one request in five unless told otherwise.
+// A laptop and the eval keep everything: there it is the point.
+export const PROD_SAMPLE_RATE = 0.2;
+
+/**
+ * Reads the settings. `warn` hears about a setting that was ignored.
+ * `defaultRate` replaces the NODE_ENV-based default (the eval passes 1).
+ */
+export function parseTracingConfig(env: NodeJS.ProcessEnv, warn: (message: string) => void, defaultRate?: number): TracingConfig {
   const parsed = EnvSchema.safeParse(env);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((issue) => {
@@ -59,5 +67,6 @@ export function parseTracingConfig(env: NodeJS.ProcessEnv, warn: (message: strin
     warn(`tracing: ${e.LANGFUSE_PUBLIC_KEY ? "LANGFUSE_SECRET_KEY" : "LANGFUSE_PUBLIC_KEY"} is not set; Langfuse needs both keys.`);
   }
 
-  return { sampleRate: e.TRACE_SAMPLE_RATE ?? 1, captureContent, langfuse };
+  const fallbackRate = defaultRate ?? (e.NODE_ENV === "production" ? PROD_SAMPLE_RATE : 1);
+  return { sampleRate: e.LANGFUSE_SAMPLE_RATE ?? fallbackRate, captureContent, langfuse };
 }

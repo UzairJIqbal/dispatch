@@ -91,7 +91,7 @@ export function handleSummary(data) {
     `# Test 2: staging, real providers (${id})`,
     "",
     `**Real model calls.** ${sentTotal} requests sent (budget ${BUDGET}), ${total} answered, to ${URL}. One client key, dev tickets only.`,
-    `${stoppedEarly ? "The test stopped before the last step (429s appeared or the budget was reached). " : ""}Trace sampling on staging should be 10% (TRACE_SAMPLE_RATE=0.1).`,
+    `${stoppedEarly ? "The test stopped before the last step (429s appeared or the budget was reached). " : ""}Trace sampling on staging should be 10% (LANGFUSE_SAMPLE_RATE=0.1).`,
     "",
     "| Step (RPS) | n | p50 ms | p95 ms | p99 ms | errors by class | fallback rate |",
     "|---:|---:|---:|---:|---:|:--|---:|",

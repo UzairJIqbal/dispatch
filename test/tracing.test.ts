@@ -254,10 +254,28 @@ describe("what leaves the process", () => {
     expect(warned).toHaveLength(1);
   });
 
-  it("reads the sample rate from one setting", () => {
-    expect(parseTracingConfig({}, () => undefined).sampleRate).toBe(1);
-    expect(parseTracingConfig({ TRACE_SAMPLE_RATE: "0.1" }, () => undefined).sampleRate).toBe(0.1);
-    expect(() => parseTracingConfig({ TRACE_SAMPLE_RATE: "10" }, () => undefined)).toThrow(/TRACE_SAMPLE_RATE/);
+  it("reads the sample rate from one setting: 1 on a laptop, 0.2 deployed, 1 for the eval", () => {
+    const rate = (env: NodeJS.ProcessEnv, d?: number) => parseTracingConfig(env, () => undefined, d).sampleRate;
+    expect(rate({})).toBe(1);
+    expect(rate({ NODE_ENV: "production" })).toBe(0.2);
+    expect(rate({ NODE_ENV: "production" }, 1)).toBe(1);
+    expect(rate({ NODE_ENV: "production", LANGFUSE_SAMPLE_RATE: "0.5" })).toBe(0.5);
+    expect(rate({ LANGFUSE_SAMPLE_RATE: "0.1" })).toBe(0.1);
+    expect(rate({ LANGFUSE_SAMPLE_RATE: "" })).toBe(1);
+    expect(() => rate({ LANGFUSE_SAMPLE_RATE: "10" })).toThrow(/LANGFUSE_SAMPLE_RATE/);
+  });
+
+  it("keeps about the share asked for, whole traces at a time", async () => {
+    trace({ sampleRate: 0.2 });
+    const { url } = await serve();
+    for (let i = 0; i < 200; i++) expect((await post(url)).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 50));
+    const roots = exporter.getFinishedSpans().filter((s) => s.name === "triage.request");
+    expect(roots.length).toBeGreaterThan(15);
+    expect(roots.length).toBeLessThan(70);
+    // A kept trace keeps its children: no span without its root.
+    const ids = new Set(roots.map((s) => s.spanContext().traceId));
+    for (const s of exporter.getFinishedSpans()) expect(ids.has(s.spanContext().traceId)).toBe(true);
   });
 
   it("traces nothing at a sample rate of 0, and the request still works", async () => {
@@ -284,6 +302,24 @@ describe("a broken exporter", () => {
     expect(logged).toEqual([{}]);
     expect(warnings[0]).toContain("stopped");
     expect(warnings[0]).toContain("LANGFUSE_SECRET_KEY");
+  });
+
+  it("a Langfuse that refuses events (quota exceeded, 429) costs one warning, never a request", async () => {
+    // What Langfuse Cloud does over its free limit: it answers each export with an error.
+    const refusing: SpanExporter = {
+      export: (_spans, done) => {
+        // ExportResultCode.FAILED is 1; the enum is not a direct dependency (see tracing.ts).
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment
+        done({ code: 1, error: new Error("Too Many Requests: monthly event limit reached") });
+      },
+      shutdown: () => Promise.resolve(),
+    };
+    trace({}, new WarnOnceExporter(refusing, (m) => warnings.push(m)));
+    const { url } = await serve();
+    for (let i = 0; i < 3; i++) expect((await post(url)).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("Too Many Requests");
   });
 
   it("warns once when Langfuse isn't set up at all", () => {

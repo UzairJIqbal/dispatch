@@ -429,7 +429,7 @@ The gateway's decisions are span events: `gateway.retry_wait`, `gateway.circuit_
 
 Every log line inside a request carries the trace id, and so does the answer's `meta.trace_id`. So a log line leads to its trace. `pnpm eval` traces each ticket. A run is one Langfuse session named after the run id, and each ticket's `trace_id` is in the results file.
 
-`TRACE_SAMPLE_RATE` sets the share of requests traced: 1 normally, 0.1 for load tests. A request's spans are kept or dropped together.
+`LANGFUSE_SAMPLE_RATE` sets the share of requests traced. Unset, a deployed service (`NODE_ENV=production`) traces 0.2 of them, to stay inside Langfuse Cloud's free 50,000 events a month; a laptop and `pnpm eval` trace all (1). Load tests use 0.1. A request's spans are kept or dropped together.
 
 - If Langfuse is down or a key is wrong, the service logs one `tracing.export` warning and goes on serving.
 - On shutdown, pending spans are flushed (up to 3 s).
@@ -562,7 +562,7 @@ docker compose up -d dispatch                    # back to normal
 - It prints its call budget first.
 - It stops at 285 sent (budget 300), or after 10 responses with status 429.
 - It refuses a URL containing `prod`.
-- Set `STAGING_URL` and `STAGING_KEY` in `.env`, and `TRACE_SAMPLE_RATE=0.1` on the staging app.
+- Set `STAGING_URL` and `STAGING_KEY` in `.env`, and `LANGFUSE_SAMPLE_RATE=0.1` on the staging app.
 
 ```sh
 docker compose --profile load run --rm --no-deps k6 run /work/load/ramp-real.js
