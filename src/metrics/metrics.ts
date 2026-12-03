@@ -10,7 +10,7 @@ import { GATEWAY_STATUS, HTTP_ERRORS, type HttpErrorClass } from "../server/erro
 
 /**
  * Seconds. Chosen for an LLM call, not a web page: Gemini's p50 is ~1.5 s and
- * its p95 ~9.6 s (results/baseline.json), and the gateway gives up at 20 s.
+ * its p95 ~9.6 s (the golden-v2 baseline run, 2026-10-27, n=74), and the gateway gives up at 20 s.
  * 4 is an edge on purpose: it is the latency SLO in docs/SLOS.md, so "share
  * of requests under 4 s" is exact, not interpolated.
  */

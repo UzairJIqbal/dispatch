@@ -33,6 +33,8 @@ export const paths = {
   repairPrompt: `${root}prompts/repair.yaml`,
   results: `${root}results`,
   baseline: `${root}results/baseline.json`,
+  // The real latencies the mock's `slow` mode replays. The golden-v2 baseline run (2026-10-27, n=74), kept so the load-test numbers stay reproducible when baseline.json moves on.
+  mockLatency: `${root}results/2026-10-27T19-56-36Z-v2-test.json`,
   noise: `${root}results/noise.json`,
   responseCache: `${root}.cache/responses.sqlite`,
   env: `${root}.env`,

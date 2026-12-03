@@ -128,15 +128,16 @@ function hang(signal: AbortSignal | null | undefined): Promise<never> {
   });
 }
 
-// `slow` samples real latencies: the uncached calls behind results/baseline.json.
+// `slow` samples real latencies: the uncached calls of the golden-v2 baseline run
+// (paths.mockLatency, not results/baseline.json, which moves with each golden version).
 // Without that file (the Docker image doesn't ship results/) it uses 3 s.
 let baselineLatencies: number[] | undefined;
 const BaselineLatencySchema = z.object({ tickets: z.array(z.object({ latency_ms: z.number().nullable(), cached: z.boolean() })) });
 function slowLatencyMs(): number {
   if (!baselineLatencies) {
     baselineLatencies = [];
-    if (existsSync(paths.baseline)) {
-      const parsed = BaselineLatencySchema.safeParse(JSON.parse(readFileSync(paths.baseline, "utf8")));
+    if (existsSync(paths.mockLatency)) {
+      const parsed = BaselineLatencySchema.safeParse(JSON.parse(readFileSync(paths.mockLatency, "utf8")));
       if (parsed.success) baselineLatencies = parsed.data.tickets.flatMap((t) => (t.latency_ms !== null && !t.cached ? [t.latency_ms] : []));
     }
   }
