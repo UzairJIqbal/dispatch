@@ -213,7 +213,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(rate(dispatch_requests_total{route=\"/v1/triage\",status=~\"5..\"}[1h])) / sum(rate(dispatch_requests_total{route=\"/v1/triage\",status!~\"4..\"}[1h]))) / 0.01",
+          "expr": "(sum(rate(dispatch_requests_total{route=\"/v1/triage\",status=~\"5..\"}[1h])) / (sum(rate(dispatch_requests_total{route=\"/v1/triage\",status!~\"4..\"}[1h])) > 0) or vector(0)) / 0.01",
           "legendFormat": "",
           "refId": "A",
           "instant": true,

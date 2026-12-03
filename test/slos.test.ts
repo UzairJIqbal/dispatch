@@ -75,6 +75,15 @@ describe("docs/SLOS.md is the one source of every SLO number", () => {
     expect(steps("Burn rate, 1 h")).toContain(slos.fast_burn.factor);
   });
 
+  it("the fast-burn alert and its panel read 0x, not NaN, when there is no traffic", () => {
+    // 0/0 is NaN, and Grafana fires on a NaN condition: it paged every few hours
+    // between probe requests until the total had to be above zero.
+    const r = rule("fast-burn.yaml");
+    const guarded = /\) > 0\)\s+or vector\(0\)\s*\) \/ /;
+    for (const ref of ["A", "B"]) expect(query(r, ref)?.expr).toMatch(guarded);
+    expect(exprs("Burn rate, 1 h")).toMatch(guarded);
+  });
+
   it("the cost-spike alert: its windows, factor and duration, and the dashboard's threshold line", () => {
     const r = rule("cost-spike.yaml");
     expect(query(r, "A")?.expr).toContain(`[${slos.cost_spike.window}]`);

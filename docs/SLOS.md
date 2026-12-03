@@ -38,6 +38,8 @@ Both are Grafana-managed rules in `ops/grafana/provisioning/alerting/`.
   workbook's page threshold: 2% of a month's budget in one hour. The 5 min
   window confirms it's still happening, so the alert clears soon after a fix.
   Put plainly: more than 14.4% of requests failing over both windows.
+  A window with no triage request reads 0×, not 0/0 = NaN: Grafana fires on
+  NaN, and prod's only triage traffic is a few probe requests a day.
 - **Cost spike**: cost per minute over the last 5 minutes above 3× its 24-hour
   average, for 10 minutes. Catches a fallback storm, a longer prompt or a
   jump in traffic. It waits until Prometheus has at least 23 hours of data:
