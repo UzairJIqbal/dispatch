@@ -31,7 +31,7 @@ Each row has its baseline, its sample size and a link to the file it comes from.
 |---|---|---|---|---|
 | **Accuracy on test** (category and priority both right) | **74.7%** (62/83); category alone 96.4% | Always guessing the most common pair scores 13.3% (11/83). The previous baseline on golden v2 scored 73.0% (54/74). | 83 test tickets, golden v3, prompt v2, Gemini, uncached | [results/2026-11-20T09-14-38Z-v2-test.json](results/2026-11-20T09-14-38Z-v2-test.json), [results/baseline.json](results/baseline.json) |
 | **Schema-valid on the first try** | **100%** (83/83) | Prompt v1 scored 96.0% (190/198, dev split) | 83 | same file; [v1 dev run](results/2026-10-26T20-13-04Z-v1-dev.json) |
-| **p95 latency**, real model | **8.7 s at 0.2 RPS**: misses the SLO | SLO is p95 under 4 s at 5 RPS. The real-Gemini baseline p95 is 9.6 s (n=74). | 5 requests (staging, real Gemini) | [load test 2](results/load/2026-11-17T21-08-45Z-staging-real-ramp.md) |
+| **p95 latency**, real model | **8.7 s at 0.2 RPS**: misses the SLO | SLO is p95 under 4 s at 5 RPS. The golden-v2 baseline p95 was 9.6 s (n=74, 2026-10-27); the golden-v3 baseline's is 1.09 s (n=83, 2026-11-20). The tail moves between runs. | 5 requests (staging, real Gemini) | [load test 2](results/load/2026-11-17T21-08-45Z-staging-real-ramp.md) |
 | **Latency our own code adds** | **none measurable up to 50 RPS**: p50 1.52 s at 50 RPS | The mock's floor is p50 1.52 s (n=74 real latencies it replays) | 3,037 requests at the 50 RPS step, 9,613 in the whole ramp; mock, 0 errors | [load test 1](results/load/2026-11-17T04-01-13Z-mock-ramp.md) |
 | **Availability, 7 days** | **99.99%** (13,310 of 13,311 `/readyz` checks) | SLO 99% | 13,311 checks from 3 locations; separately, 27 of 27 triage requests answered | [results/availability/2026-11-20.md](results/availability/2026-11-20.md) |
 | **Cost per 1,000 successful requests** | **$0.29** (Gemini, list price) | SLO $0.40. The fallback (Cohere) costs $2.02. | 198 dev tickets, price table 2026-10-27 | [docs/cost-experiment.md](docs/cost-experiment.md), [v2 dev run](results/2026-10-26T21-08-32Z-v2-dev.json) |
@@ -139,7 +139,7 @@ attempt on the primary (cut off at 10 s; the whole request at 20 s)
 | SLO | Target | Measured | Evidence |
 |---|---|---|---|
 | Availability | 99% of triage requests answered (not a 5xx), 7 days | 99.99% of 13,311 readiness checks; 27/27 triage requests | [results/availability/2026-11-20.md](results/availability/2026-11-20.md) |
-| Latency | p95 under 4 s at 5 RPS | **Missed.** p95 9.6 s on the real-model baseline (n=74). The provider's slow tail sets it, not load. | [docs/SLOS.md](docs/SLOS.md), [load test 1](results/load/2026-11-17T04-01-13Z-mock-ramp.md) |
+| Latency | p95 under 4 s at 5 RPS | **Missed** in the staging load test (8.7 s at 0.2 RPS, 5 requests); 9.6 s on the golden-v2 baseline (n=74), 1.09 s on the golden-v3 one (n=83). The provider's slow tail sets it, not load. | [docs/SLOS.md](docs/SLOS.md), [load test 1](results/load/2026-11-17T04-01-13Z-mock-ramp.md) |
 | Cost | at most $0.40 per 1,000 successful requests (list price) | $0.29 (n=198) | [docs/cost-experiment.md](docs/cost-experiment.md) |
 
 There are three alerts. Each one links to its section in [RUNBOOK.md](RUNBOOK.md).
@@ -324,7 +324,7 @@ The rules live in `config/gate.yaml`, and each is checked on its own:
 
 | Rule | Fails when |
 |---|---|
-| Both correct | drops more than 2 points, or the noise floor if larger (4.1 points: 3 of 74 tickets flipped between two identical runs) |
+| Both correct | drops more than 2 points, or the noise floor if larger (4.1 points, measured on golden v2: 3 of 74 tickets flipped between two identical runs. The v3 baseline has no noise floor yet, so the fixed 2 points apply, which is stricter) |
 | Dangerous misses (high labelled low) | any new one |
 | Schema-valid first try | drops more than 2 points |
 | p95 latency | rises more than 15%; uncached calls only, and "not measured" (not a pass) when every call was cached |
@@ -547,7 +547,7 @@ The Grafana dashboard has a "Canary vs stable" row: requests, p95, error rate an
 
 ## Load and cost
 
-**Test 1, the service on the mock (no real calls).** The mock's latency is sampled from `results/baseline.json` (real Gemini, n=74 uncached calls), so what changes with load is our own code. k6 ramps 1, 2, 5, 10, 20, 30, 40 and 50 RPS, 60 s each. An **open model** sends requests on the clock whether or not the last one has answered, like real users. So a slow service shows as latency, not as fewer requests.
+**Test 1, the service on the mock (no real calls).** The mock's latency is sampled from the golden-v2 baseline run, `results/2026-10-27T19-56-36Z-v2-test.json` (real Gemini, n=74 uncached calls), so what changes with load is our own code. k6 ramps 1, 2, 5, 10, 20, 30, 40 and 50 RPS, 60 s each. An **open model** sends requests on the clock whether or not the last one has answered, like real users. So a slow service shows as latency, not as fewer requests.
 
 The rate limit is off for this run. `RATE_LIMIT=off` is accepted only with a mock provider, and the service refuses to start otherwise. So **test 1 excludes the Redis round trip** the limiter costs.
 
@@ -572,7 +572,7 @@ Both tests write a markdown table and the full k6 summary to `results/load/`. Ev
 
 **Test 1 result**, 2026-11-17 ([table](results/load/2026-11-17T04-01-13Z-mock-ramp.md); mock, 9,613 requests, 0 dropped):
 
-- **p95 is over the 4 s SLO from 1 RPS**, because the mock replays the real baseline (n=74, p95 9.6 s), which is already over it.
+- **p95 is over the 4 s SLO from 1 RPS**, because the mock replays the golden-v2 baseline run (n=74, p95 9.6 s), which is already over it.
 - **Our own code added nothing measurable up to 50 RPS.** p50 stayed between 1.37 and 1.53 s at every step, against the floor's 1.52 s, with no errors.
 - **The fallback ran on 1.6 to 5.1% of requests at every step**, because the baseline's slowest calls hit the 10 s attempt timeout.
 

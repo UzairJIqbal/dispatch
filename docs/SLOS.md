@@ -9,13 +9,13 @@ how fast that budget is being spent: 1× uses it up in exactly the 7-day window,
 Every SLI is measured on `/v1/triage` only. A client's own mistake (any 4xx:
 bad body, wrong key, over its rate limit) counts neither way. The baselines are
 from `results/baseline.json`: prompt v2 on Gemini (`gemini-3.5-flash-lite`),
-the golden test split, n = 74 uncached calls, price table of 2026-10-27.
+the golden v3 test split, n = 83 uncached calls, run 2026-11-20 (it replaces the golden v2 run of 2026-10-27, n = 74), price table of 2026-10-27.
 
 | SLO | Target | Baseline | Why this number |
 |---|---|---|---|
-| Availability | 99% of requests answered (not a 5xx), over 7 days | 100% (74 of 74) | Two free-tier providers at 10 and 15 requests a minute can't promise more; 1% is room for a short outage of both a week. |
-| Latency | p95 under 4 s, at 5 RPS | p95 9.6 s on test (n = 74); 1.7 s on dev (n = 198) | Someone triaging a queue waits about as long as a page load; 4 s is above Gemini's typical answer (p50 1.5 s) and below its slow tail. The test-split baseline misses it today: that tail is the first thing to look at. |
-| Cost | at most $0.40 per 1,000 successful requests (list price) | $0.284 per 1,000 | Room for about 1 request in 7 going to Cohere, which costs about 4× Gemini ($1.14 per 1,000: prompt v1 on dev, n = 198). |
+| Availability | 99% of requests answered (not a 5xx), over 7 days | 100% (83 of 83) | Two free-tier providers at 10 and 15 requests a minute can't promise more; 1% is room for a short outage of both a week. |
+| Latency | p95 under 4 s, at 5 RPS | p95 1.09 s on test (n = 83, 2026-11-20); the golden v2 run was 9.6 s (n = 74, 2026-10-27), and a run of 2026-11-18 to 2026-11-20 that was refused as a baseline (1 of 83 answered by the fallback) was 7.67 s; 1.7 s on dev (n = 198) | Someone triaging a queue waits about as long as a page load; 4 s is above Gemini's typical answer (p50 1.5 s) and below its slow tail. The v3 baseline is under 4 s, but the tail moves a lot between runs (1.09 s to 9.6 s), so one good run does not show the SLO is met: the staging load test (8.7 s at 0.2 RPS) is the number that still misses it. |
+| Cost | at most $0.40 per 1,000 successful requests (list price) | $0.287 per 1,000 (n = 83, price table of 2026-10-27) | Room for about 1 request in 7 going to Cohere, which costs about 4× Gemini ($1.14 per 1,000: prompt v1 on dev, n = 198). |
 
 How each is measured:
 
@@ -59,7 +59,7 @@ latency:
   p95_seconds: 4
 cost:
   per_1000_usd: 0.40
-  baseline_per_1000_usd: 0.284
+  baseline_per_1000_usd: 0.287
 fast_burn:
   factor: 14.4
   long_window: 1h
