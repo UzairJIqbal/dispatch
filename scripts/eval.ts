@@ -43,7 +43,7 @@ run(async () => {
 
   // Each run is one Langfuse session, named by the run id.
   loadEnv();
-  const tracingConfig = parseTracingConfig(process.env, console.warn);
+  const tracingConfig = parseTracingConfig(process.env, console.warn, 1);
   const tracing = setupTracing({ config: tracingConfig, warn: console.warn });
   let done: CompletedRun;
   try {
